@@ -1,4 +1,3 @@
-require('dotenv').config();
 const { Client } = require('discord.js-selfbot-v13');
 const axios = require('axios');
 const http = require('http');
@@ -153,6 +152,5 @@ http.createServer((req, res) => {
 });
 
 loadDict().then(() => {
-    if (!process.env.DISCORD_TOKEN) return console.error("Thiếu DISCORD_TOKEN trong Env!");
-    client.login(process.env.DISCORD_TOKEN).catch(console.error);
+    client.login("MTQxNTE3NjQ4NzE0MDcyMDcxMQ.GebuAu.Mm-8ySc4jvq9RL3jOPQHiDdgTdVk4GEAGUMVQI").catch(console.error);
 });
