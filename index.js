@@ -2,7 +2,9 @@ require('dotenv').config();
 const { Client } = require('discord.js-selfbot-v13');
 const axios = require('axios');
 const express = require('express');
+const http = require('http');
 
+console.log("Server đang chạy trên port:", process.env.PORT || 3000);
 const client = new Client({ checkUpdate: false });
 const app = express();
 
@@ -147,3 +149,8 @@ function sendNextAnswer(channel, data) {
 app.get('/', (req, res) => res.send('Bot ok'));
 app.listen(process.env.PORT || 3000);
 loadDict().then(() => client.login(process.env.DISCORD_TOKEN));
+
+http.createServer((req, res) => {
+  res.write("Bot is running!");
+  res.end();
+}).listen(process.env.PORT || 3000); 
