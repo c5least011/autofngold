@@ -1,19 +1,17 @@
 require('dotenv').config();
 const { Client } = require('discord.js-selfbot-v13');
 const axios = require('axios');
-const express = require('express');
 const http = require('http');
 
-console.log("Server đang chạy trên port:", process.env.PORT || 3000);
+// instance client
 const client = new Client({ checkUpdate: false });
-const app = express();
 
 const OWNER_ID = '1436539795340922922';
 const NEKO_ID = '1248205177589334026';
 
 let dictionary = new Set();
 let channelData = new Map(); 
-
+// sources
 const SOURCES = [
     'https://raw.githubusercontent.com/c5least011/botgoiynoitu/refs/heads/main/data.json',
     'https://raw.githubusercontent.com/lvdat/phobo-contribute-words/refs/heads/main/accepted-words.txt',
@@ -21,12 +19,12 @@ const SOURCES = [
     'https://raw.githubusercontent.com/undertheseanlp/dictionary/refs/heads/tudientv/dictionary/words.txt',
     'https://raw.githubusercontent.com/undertheseanlp/dictionary/refs/heads/hongocduc/dictionary/words.txt'
 ];
-
+// load data
 async function loadDict() {
-    console.log('Đang load kho từ');
+    console.log('Đang load kho từ...');
     for (const url of SOURCES) {
         try {
-            const res = await axios.get(url, { responseType: 'text' });
+            const res = await axios.get(url, { responseType: 'text', timeout: 10000 });
             const lines = res.data.split(/\r?\n/);
             lines.forEach(line => {
                 if (!line.trim()) return;
@@ -43,7 +41,7 @@ async function loadDict() {
     }
     console.log(`✅ Kho từ: ${dictionary.size}`);
 }
-
+//find answers
 function findAllAnswers(chars, length) {
     const cleanChars = chars.replace(/\*/g, '').replace(/\//g, '').toLowerCase();
     const targetSorted = cleanChars.split('').sort().join('');
@@ -58,6 +56,8 @@ function findAllAnswers(chars, length) {
     }
     return matches;
 }
+// event message
+client.on('ready', () => console.log(`✅ Bot logged in as ${client.user.tag}`));
 
 client.on('messageCreate', async (msg) => {
     const chId = msg.channel.id;
@@ -72,6 +72,7 @@ client.on('messageCreate', async (msg) => {
     }
     let data = channelData.get(chId);
     data.lastMsgTime = Date.now();
+    
     if (msg.author.id === OWNER_ID) {
         if (msg.content === '.start') { 
             data.isRunning = true; 
@@ -100,36 +101,36 @@ client.on('messageCreate', async (msg) => {
 
     let content = msg.content;
     let embedDesc = (msg.embeds.length > 0) ? msg.embeds[0].description : "";
-    let fullText = content + embedDesc;
+    let fullText = content + (embedDesc || "");
 
-    if (msg.author.id === NEKO_ID && fullText.includes('Trò chơi kết thúc sau 5 hiệp không có người đoán đúng')) {
-        return setTimeout(() => msg.channel.send('start!'), 2000);
-    }
-
-    if (msg.author.id === NEKO_ID && (fullText.includes('đoán đúng') || fullText.includes('Không ai đoán đúng'))) {
-        if (data.timer) {
-            clearTimeout(data.timer);
-            data.timer = null;
+    if (msg.author.id === NEKO_ID) {
+        if (fullText.includes('Trò chơi kết thúc sau 5 hiệp')) {
+            return setTimeout(() => msg.channel.send('start!'), 2000);
         }
-        data.currentAnswers = [];
-        return;
-    }
 
-    if (msg.author.id === NEKO_ID && fullText.includes('Từ cần đoán:')) {
-        const charMatch = fullText.match(/Từ cần đoán:\s*([^\s\n(]+)/i);
-        const lengthMatch = fullText.match(/\(gồm (\d+) ký tự\)/);
+        if (fullText.includes('đoán đúng') || fullText.includes('Không ai đoán đúng')) {
+            if (data.timer) {
+                clearTimeout(data.timer);
+                data.timer = null;
+            }
+            data.currentAnswers = [];
+            return;
+        }
 
-        if (charMatch && lengthMatch) {
-            const allMatches = findAllAnswers(charMatch[1], parseInt(lengthMatch[1]));
-            data.currentAnswers = allMatches;
+        if (fullText.includes('Từ cần đoán:')) {
+            const charMatch = fullText.match(/Từ cần đoán:\s*([^\s\n(]+)/i);
+            const lengthMatch = fullText.match(/\(gồm (\d+) ký tự\)/);
 
-            if (data.currentAnswers.length > 0) {
-                if (data.timer) clearTimeout(data.timer);
-                data.timer = setTimeout(() => {
-                    sendNextAnswer(msg.channel, data);
-                }, 3000);
-            } else {
-                setTimeout(() => msg.channel.send('bỏ qua'), 1500);
+            if (charMatch && lengthMatch) {
+                const allMatches = findAllAnswers(charMatch[1], parseInt(lengthMatch[1]));
+                data.currentAnswers = allMatches;
+
+                if (data.currentAnswers.length > 0) {
+                    if (data.timer) clearTimeout(data.timer);
+                    data.timer = setTimeout(() => sendNextAnswer(msg.channel, data), 3000);
+                } else {
+                    setTimeout(() => msg.channel.send('bỏ qua'), 1500);
+                }
             }
         }
     }
@@ -140,17 +141,18 @@ function sendNextAnswer(channel, data) {
     const word = data.currentAnswers.shift();
     channel.send(word);
     data.timer = setTimeout(() => {
-        if (data.currentAnswers.length > 0) {
-            sendNextAnswer(channel, data);
-        }
-    }, 4000); 
+        if (data.currentAnswers.length > 0) sendNextAnswer(channel, data);
+    }, 2000); 
 }
-
-app.get('/', (req, res) => res.send('Bot ok'));
-app.listen(process.env.PORT || 3000);
-loadDict().then(() => client.login(process.env.DISCORD_TOKEN));
-
+//port
 http.createServer((req, res) => {
-  res.write("Bot is running!");
-  res.end();
-}).listen(process.env.PORT || 3000); 
+    res.writeHead(200, {'Content-Type': 'text/plain'});
+    res.end("Bot is running!");
+}).listen(process.env.PORT || 3000, () => {
+    console.log("Server web đã chạy để giữ bot online");
+});
+
+loadDict().then(() => {
+    if (!process.env.DISCORD_TOKEN) return console.error("Thiếu DISCORD_TOKEN trong Env!");
+    client.login(process.env.DISCORD_TOKEN).catch(console.error);
+});
